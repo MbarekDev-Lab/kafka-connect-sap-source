@@ -1,0 +1,24 @@
+{
+  "name": "sap-dev-source",
+  "config": {
+    "connector.class": "io.github.mbarekdevlab.connect.sap.SapSourceConnector",
+    "tasks.max": "3",
+    "sap.system.id": "DEV",
+    "sap.client": "100",
+    "sap.client.mode": "mock",
+    "sap.objects": "SALES_ORDER,BUSINESS_PARTNER,MATERIAL",
+    "topic.prefix": "sap.dev",
+    "poll.interval.ms": "1500",
+    "batch.size": "50",
+    "error.policy": "dlq",
+    "dlq.topic": "sap.dev.dlq",
+    "retry.backoff.ms": "500",
+    "retry.max.backoff.ms": "30000",
+    "retry.max.consecutive": "10",
+    "mock.seed.records": "5",
+    "mock.poison.every.n": "8",
+    "mock.transient.failure.every.n": "0",
+    "topic.creation.default.replication.factor": "1",
+    "topic.creation.default.partitions": "3"
+  }
+}

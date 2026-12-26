@@ -1,0 +1,25 @@
+{
+  "name": "sap-prd-source",
+  "config": {
+    "connector.class": "io.github.mbarekdevlab.connect.sap.SapSourceConnector",
+    "tasks.max": "3",
+    "sap.system.id": "PRD",
+    "sap.client": "800",
+    "sap.client.mode": "mock",
+    "sap.username": "${file:/opt/kafka/secrets/sap.properties:username}",
+    "sap.password": "${file:/opt/kafka/secrets/sap.properties:password}",
+    "sap.objects": "SALES_ORDER,BUSINESS_PARTNER,MATERIAL",
+    "topic.prefix": "sap.prd",
+    "poll.interval.ms": "500",
+    "batch.size": "500",
+    "error.policy": "dlq",
+    "dlq.topic": "sap.prd.dlq",
+    "retry.backoff.ms": "1000",
+    "retry.max.backoff.ms": "60000",
+    "retry.max.consecutive": "20",
+    "topic.creation.default.replication.factor": "3",
+    "topic.creation.default.partitions": "6",
+    "topic.creation.default.cleanup.policy": "delete",
+    "topic.creation.default.retention.ms": "604800000"
+  }
+}
