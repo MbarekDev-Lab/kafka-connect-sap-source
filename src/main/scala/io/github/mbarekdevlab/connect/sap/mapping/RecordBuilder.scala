@@ -22,12 +22,14 @@ object RecordBuilder:
   def buildDataRecord(
       event: SapChangeEvent,
       targetTopic: String,
-      extractedAtEpochMs: Long
+      extractedAtEpochMs: Long,
+      connectorName: String = "sap-source"
   ): SourceRecord =
     val partition = SapCursor.sourcePartition(event.sapSystemId, event.sapClientNumber, event.sapObject)
     val offset = event.cursor.toOffsetMap
     val headers = new ConnectHeaders()
       .addString(HeaderSource, "sap-source-connector")
+      .addString(HeaderConnectorName, connectorName)
       .addString(HeaderSapSystemId, event.sapSystemId)
       .addString(HeaderSapObject, event.sapObject.code)
       .addString(HeaderSapTable, event.sapObject.sapTable)

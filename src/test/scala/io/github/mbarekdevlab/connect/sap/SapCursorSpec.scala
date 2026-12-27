@@ -66,3 +66,14 @@ final class SapCursorSpec extends AnyFunSuite with Matchers with ScalaCheckPrope
     p1 should not be p2
     p1 should not be p3
     p1.get("sap_object") shouldBe "SALES_ORDER"
+
+  test("sourcePartition and toOffsetMap preserve deterministic sorted key order across JVM restarts"):
+    val partitionKeys = new java.util.ArrayList[String](
+      SapCursor.sourcePartition("DEV", "100", SapObject.SalesOrder).keySet()
+    )
+    partitionKeys shouldBe java.util.List.of("sap_client", "sap_object", "sap_system_id")
+
+    val offsetKeys = new java.util.ArrayList[String](
+      SapCursor(1735689600000L, "VBAK-00000001").toOffsetMap.keySet()
+    )
+    offsetKeys shouldBe java.util.List.of(SapCursor.DocIdKey, SapCursor.UpdatedAtKey)

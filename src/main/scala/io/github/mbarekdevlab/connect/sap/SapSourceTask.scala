@@ -13,6 +13,7 @@ import org.apache.kafka.connect.source.{SourceRecord, SourceTask}
 import org.slf4j.{LoggerFactory, MDC}
 import scala.collection.mutable
 import scala.compiletime.uninitialized
+import scala.util.control.NonFatal
 
 /** Kafka Connect `SourceTask` driving delta polling for one or more assigned [[SapObject]]s.
   *
@@ -62,15 +63,23 @@ final class SapSourceTask(
     withMdc {
       metrics = new SapConnectorMetrics(connectorName, taskId)
       metrics.register()
-      client = clientFactory(config)
-      restoreOffsets()
-      logger.info(
-        "Started SapSourceTask objects={} batchSize={} errorPolicy={} dlqTopic='{}'",
-        config.sapObjects.map(_.code).mkString(","),
-        config.batchSize,
-        config.errorPolicy.value,
-        config.dlqTopic
-      )
+      try
+        client = clientFactory(config)
+        restoreOffsets()
+        logger.info(
+          "Started SapSourceTask objects={} batchSize={} errorPolicy={} dlqTopic='{}'",
+          config.sapObjects.map(_.code).mkString(","),
+          config.batchSize,
+          config.errorPolicy.value,
+          config.dlqTopic
+        )
+      catch
+        case NonFatal(ex) =>
+          try
+            if client != null then client.close()
+          finally
+            if metrics != null then metrics.unregister()
+          throw ex
     }
 
   private def restoreOffsets(): Unit =
@@ -110,10 +119,10 @@ final class SapSourceTask(
         client.fetchChanges(obj, currentCursor, config.batchSize) match
           case Right(batch) =>
             consecutiveRetries.put(obj, 0)
-            metrics.resetConsecutiveRetries()
+            updateMaxConsecutiveRetriesMetric()
             batch.items.foreach {
               case Right(event) =>
-                val rec = RecordBuilder.buildDataRecord(event, config.topicFor(obj), clockMs())
+                val rec = RecordBuilder.buildDataRecord(event, config.topicFor(obj), clockMs(), connectorName)
                 emitted.add(rec)
                 cursors.put(obj, event.cursor)
                 metrics.recordCursorEpochMs(event.updatedAtEpochMs)
@@ -126,7 +135,7 @@ final class SapSourceTask(
           case Left(err: SapError.TransientSapError) =>
             val retries = consecutiveRetries.getOrElse(obj, 0) + 1
             consecutiveRetries.put(obj, retries)
-            metrics.recordRetriableError(retries)
+            metrics.recordRetriableError(currentMaxConsecutiveRetries)
 
             if config.maxConsecutiveRetries > 0 && retries > config.maxConsecutiveRetries then
               metrics.recordFatalError()
@@ -207,6 +216,12 @@ final class SapSourceTask(
           config.dlqTopic,
           poison.errorCode
         )
+
+  private def currentMaxConsecutiveRetries: Int =
+    if consecutiveRetries.isEmpty then 0 else consecutiveRetries.values.max
+
+  private def updateMaxConsecutiveRetriesMetric(): Unit =
+    metrics.setConsecutiveRetries(currentMaxConsecutiveRetries)
 
   private def computeBackoffMs(retryAttempt: Int): Long =
     val exponent = math.min(retryAttempt - 1, 20)

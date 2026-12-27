@@ -26,6 +26,7 @@ Event-driven data streaming repository built with **Scala 3**, **Apache Kafka 4.
    - [ADR-0001: Composite Watermark Offset Strategy](docs/adr/0001-composite-watermark-offset-strategy.md)
    - [ADR-0002: Source-Side Error Handling and DLQ](docs/adr/0002-source-error-handling-and-dlq.md)
    - [ADR-0003: Kafka Connect Plugin Isolation](docs/adr/0003-kafka-connect-plugin-isolation.md)
+   - [Postmortem: Offset Restart Stability & Runtime Hardening (2026-12-27)](docs/postmortems/2026-12-27-connect-offset-restart-and-mock-backpressure.md)
 
 ## Quickstart
 

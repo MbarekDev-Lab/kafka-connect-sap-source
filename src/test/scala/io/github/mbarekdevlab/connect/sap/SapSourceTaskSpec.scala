@@ -154,6 +154,7 @@ final class SapSourceTaskSpec extends AnyFunSuite with Matchers:
 
     val data = records(1)
     data.topic() shouldBe "sap.sales-orders"
+    data.headers().lastWithName(RecordBuilder.HeaderConnectorName).value() shouldBe "test-sap-source"
     task.currentCursorFor(SapObject.SalesOrder) shouldBe Some(valid.cursor)
     task.metricsSnapshot.getDlqRecordsTotal shouldBe 1L
     task.metricsSnapshot.getRecordsPolledTotal shouldBe 1L
@@ -198,10 +199,64 @@ final class SapSourceTaskSpec extends AnyFunSuite with Matchers:
     task.metricsSnapshot.getFatalErrorsTotal shouldBe 1L
     task.stop()
 
-  test("corrupted offset in OffsetStorageReader fails fast on start"):
+  test("corrupted offset in OffsetStorageReader fails fast on start and unregisters JMX MBean"):
     val part = SapCursor.sourcePartition("DEV", "100", SapObject.SalesOrder)
     val badOffset = JMap.of[String, Object](SapCursor.UpdatedAtKey, "not-a-number", SapCursor.DocIdKey, "X")
     val task = new SapSourceTask(_ => new MockSapClient("DEV", "100"), () => 0L, _ => ())
     task.initialize(stubContext(Map(part -> badOffset)))
 
     an[ConnectException] should be thrownBy task.start(baseProps())
+    val mbeanServer = java.lang.management.ManagementFactory.getPlatformMBeanServer
+    mbeanServer.isRegistered(task.metricsSnapshot.objectName) shouldBe false
+
+  test("MockSapClient rate-limits live events, bounds retention, and resumes docId monotonically"):
+    var nowMs = 1735689700000L
+    val mock = new MockSapClient(
+      sapSystemId = "DEV",
+      sapClientNumber = "100",
+      seedRecordsPerObject = 0,
+      liveEventIntervalMs = 1500L,
+      maxRetainedRecordsPerObject = 3,
+      clockMs = () => nowMs
+    )
+    val resumed = SapCursor(1735689690000L, "VBAK-00000042")
+
+    // First live event after resume gets VBAK-00000043 (no docId regression)
+    val b1 = mock.fetchChanges(SapObject.SalesOrder, resumed, 10).toOption.get.items
+    b1 should have size 1
+    val c1 = b1.head.toOption.get.cursor
+    c1.docId shouldBe "VBAK-00000043"
+
+    // Immediate next poll before 1500ms returns empty (so task sleeps poll.interval.ms)
+    nowMs += 500L
+    mock.fetchChanges(SapObject.SalesOrder, c1, 10).toOption.get.items shouldBe empty
+
+    // Emit 5 more spaced ticks and verify retained buffer never exceeds cap (3)
+    var cursor = c1
+    for _ <- 1 to 5 do
+      nowMs += 1500L
+      val items = mock.fetchChanges(SapObject.SalesOrder, cursor, 10).toOption.get.items
+      items should have size 1
+      cursor = items.head.toOption.get.cursor
+
+    cursor.docId shouldBe "VBAK-00000048"
+    mock.retainedCountFor(SapObject.SalesOrder) should be <= 3
+
+  test("multi-object poll preserves ConsecutiveRetries gauge when another object succeeds"):
+    val failingThenHealthy = new SapClient:
+      override def fetchChanges(
+          sapObject: SapObject,
+          afterCursor: SapCursor,
+          maxBatchSize: Int
+      ): Either[SapError, FetchBatch] =
+        sapObject match
+          case SapObject.SalesOrder => Left(SapError.TransientSapError("RFC timeout"))
+          case _                    => Right(FetchBatch(Vector.empty))
+
+    val task = new SapSourceTask(_ => failingThenHealthy, () => 1000L, _ => ())
+    task.initialize(stubContext(Map.empty))
+    task.start(baseProps(SapSourceConfig.SapObjectsConfig -> "SALES_ORDER,MATERIAL"))
+
+    an[RetriableException] should be thrownBy task.poll()
+    task.metricsSnapshot.getConsecutiveRetries shouldBe 1
+    task.stop()

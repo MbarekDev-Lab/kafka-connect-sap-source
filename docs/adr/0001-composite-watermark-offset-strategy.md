@@ -12,7 +12,7 @@ Using only a timestamp watermark causes one of two bugs:
 
 ## Decision
 Represent every Kafka Connect source offset as a **composite cursor** `(updated_at_epoch_ms, doc_id)`:
-- Source partition key: `(sap_system_id, sap_client, sap_object)`.
+- Source partition key: `(sap_client, sap_object, sap_system_id)` stored in an unmodifiable `LinkedHashMap` with sorted key order (never `java.util.Map.of(...)`, whose per-JVM randomized iteration salt causes Kafka Connect's JSON-serialized `_connect-offsets` keys to diverge across restarts and trigger silent full reloads).
 - Strict total order: compare `updatedAtEpochMs` first, then lexicographically compare `docId`.
 - On restart, `SapSourceTask.start()` reads the last committed map from `OffsetStorageReader`, validates types defensively (failing fast on corruption), and resumes strictly after that cursor.
 - Combined with `sap_system_id + sap_object + doc_id` as the Kafka record key, downstream BI/DWH consumers can perform idempotent upserts under at-least-once delivery.

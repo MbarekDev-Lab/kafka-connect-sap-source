@@ -1,6 +1,6 @@
 package io.github.mbarekdevlab.connect.sap.domain
 
-import java.util.{Map => JMap}
+import java.util.{Collections, LinkedHashMap, Map => JMap}
 import scala.util.Try
 
 /** Composite watermark cursor for deterministic, duplicate-free delta polling.
@@ -12,10 +12,11 @@ import scala.util.Try
   */
 final case class SapCursor(updatedAtEpochMs: Long, docId: String):
   def toOffsetMap: JMap[String, Object] =
-    JMap.of(
-      SapCursor.UpdatedAtKey, Long.box(updatedAtEpochMs),
-      SapCursor.DocIdKey, docId
-    )
+    val map = new LinkedHashMap[String, Object](2)
+    // Deterministic alphabetical insertion order (avoid Map.of per-JVM randomized iteration order)
+    map.put(SapCursor.DocIdKey, docId)
+    map.put(SapCursor.UpdatedAtKey, Long.box(updatedAtEpochMs))
+    Collections.unmodifiableMap(map)
 
   def isAfter(other: SapCursor): Boolean =
     SapCursor.given_Ordering_SapCursor.gt(this, other)
@@ -59,10 +60,16 @@ object SapCursor:
         id <- idOpt
       yield Some(SapCursor(ts, id))
 
-  /** Builds the Kafka Connect source partition map identifying a single logical stream. */
+  /** Builds the Kafka Connect source partition map identifying a single logical stream.
+    *
+    * Uses a `LinkedHashMap` with sorted keys instead of `Map.of(...)` because Java's
+    * immutable `Map.of` randomizes iteration order per JVM restart (`SALT32L`).
+    * Kafka Connect's `JsonConverter` serializes `_connect-offsets` keys in map iteration
+    * order, so unstable key ordering causes silent offset loss and full reloads on restart.
+    */
   def sourcePartition(sapSystemId: String, sapClientNumber: String, sapObject: SapObject): JMap[String, Object] =
-    JMap.of(
-      "sap_system_id", sapSystemId,
-      "sap_client", sapClientNumber,
-      "sap_object", sapObject.code
-    )
+    val map = new LinkedHashMap[String, Object](3)
+    map.put("sap_client", sapClientNumber)
+    map.put("sap_object", sapObject.code)
+    map.put("sap_system_id", sapSystemId)
+    Collections.unmodifiableMap(map)

@@ -11,24 +11,24 @@ import scala.jdk.CollectionConverters.*
 final class SapSourceConfig(originals: JMap[String, String])
     extends AbstractConfig(SapSourceConfig.configDef, originals):
 
-  val sapSystemId: String = getString(SapSourceConfig.SapSystemIdConfig)
-  val sapClientNumber: String = getString(SapSourceConfig.SapClientConfig)
+  val sapSystemId: String = getString(SapSourceConfig.SapSystemIdConfig).trim
+  val sapClientNumber: String = getString(SapSourceConfig.SapClientConfig).trim
   val sapObjects: List[SapObject] =
     getList(SapSourceConfig.SapObjectsConfig).asScala.toList.map { code =>
       SapObject.fromCode(code).fold(msg => throw new IllegalArgumentException(msg), identity)
     }
-  val sapClientMode: String = getString(SapSourceConfig.SapClientModeConfig)
-  val sapUsername: String = getString(SapSourceConfig.SapUsernameConfig)
+  val sapClientMode: String = getString(SapSourceConfig.SapClientModeConfig).trim
+  val sapUsername: String = getString(SapSourceConfig.SapUsernameConfig).trim
   val sapPassword: Password = getPassword(SapSourceConfig.SapPasswordConfig)
 
-  val topicPrefix: String = getString(SapSourceConfig.TopicPrefixConfig)
+  val topicPrefix: String = getString(SapSourceConfig.TopicPrefixConfig).trim
   val pollIntervalMs: Long = getLong(SapSourceConfig.PollIntervalMsConfig)
   val batchSize: Int = getInt(SapSourceConfig.BatchSizeConfig)
 
   val errorPolicy: ErrorPolicy =
     ErrorPolicy.fromString(getString(SapSourceConfig.ErrorPolicyConfig))
       .fold(msg => throw new IllegalArgumentException(msg), identity)
-  val dlqTopic: String = getString(SapSourceConfig.DlqTopicConfig)
+  val dlqTopic: String = getString(SapSourceConfig.DlqTopicConfig).trim
 
   val retryBackoffMs: Long = getLong(SapSourceConfig.RetryBackoffMsConfig)
   val retryMaxBackoffMs: Long = getLong(SapSourceConfig.RetryMaxBackoffMsConfig)

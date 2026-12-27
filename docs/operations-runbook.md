@@ -49,13 +49,13 @@ curl -X POST http://localhost:8083/connectors/sap-dev-source/tasks/0/restart
 docker exec kafka /opt/kafka/bin/kafka-console-consumer.sh \
   --bootstrap-server localhost:9092 \
   --topic sap.dev.sales-orders \
-  --from-beginning --property print.headers=true --max-messages 5
+  --from-beginning --formatter-property print.headers=true --max-messages 5
 
 # Consume dead-letter events
 docker exec kafka /opt/kafka/bin/kafka-console-consumer.sh \
   --bootstrap-server localhost:9092 \
   --topic sap.dev.dlq \
-  --from-beginning --property print.headers=true --max-messages 5
+  --from-beginning --formatter-property print.headers=true --max-messages 5
 ```
 
 ## 4. Inspect & Reset Offsets (Kafka 4.x REST API)

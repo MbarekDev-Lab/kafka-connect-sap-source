@@ -13,7 +13,8 @@ object SapClientFactory:
           sapClientNumber = config.sapClientNumber,
           seedRecordsPerObject = config.mockSeedRecords,
           poisonEveryN = config.mockPoisonEveryN,
-          transientFailureEveryN = config.mockTransientFailureEveryN
+          transientFailureEveryN = config.mockTransientFailureEveryN,
+          liveEventIntervalMs = config.pollIntervalMs
         )
       case other =>
         throw new ConnectException(s"Unsupported sap.client.mode '$other'.")

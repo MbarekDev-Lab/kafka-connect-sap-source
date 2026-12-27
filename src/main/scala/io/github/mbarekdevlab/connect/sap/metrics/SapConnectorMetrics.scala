@@ -56,6 +56,7 @@ final class SapConnectorMetrics(connectorName: String, taskId: String) extends S
   def recordRetriableError(currentConsecutive: Int): Unit =
     retriableErrorsTotal.incrementAndGet()
     consecutiveRetries.set(currentConsecutive)
+  def setConsecutiveRetries(currentConsecutive: Int): Unit = consecutiveRetries.set(currentConsecutive)
   def resetConsecutiveRetries(): Unit = consecutiveRetries.set(0)
   def recordFatalError(): Unit = fatalErrorsTotal.incrementAndGet()
   def recordPollDurationMs(durationMs: Long): Unit = lastPollDurationMs.set(durationMs)
