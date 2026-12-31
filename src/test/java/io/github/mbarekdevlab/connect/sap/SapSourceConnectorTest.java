@@ -17,7 +17,7 @@ import org.apache.kafka.connect.errors.ConnectException;
 import org.apache.kafka.connect.source.ExactlyOnceSupport;
 import org.junit.jupiter.api.Test;
 
-final class SapSourceConnectorTest {
+public final class SapSourceConnectorTest {
 
   private static HashMap<String, String> baseProps(String objects) {
     HashMap<String, String> map = new HashMap<>();

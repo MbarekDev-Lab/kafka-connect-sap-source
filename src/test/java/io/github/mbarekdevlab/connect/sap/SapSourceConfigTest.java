@@ -12,7 +12,7 @@ import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
-final class SapSourceConfigTest {
+public final class SapSourceConfigTest {
 
   private static HashMap<String, String> validProps(Map<String, String> overrides) {
     HashMap<String, String> map = new HashMap<>();

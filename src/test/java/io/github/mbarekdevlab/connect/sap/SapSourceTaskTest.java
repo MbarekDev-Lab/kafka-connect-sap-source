@@ -39,7 +39,7 @@ import org.apache.kafka.connect.source.SourceTaskContext;
 import org.apache.kafka.connect.storage.OffsetStorageReader;
 import org.junit.jupiter.api.Test;
 
-final class SapSourceTaskTest {
+public final class SapSourceTaskTest {
 
   private static SourceTaskContext stubContext(
       Map<Map<String, Object>, Map<String, ?>> storedOffsets) {

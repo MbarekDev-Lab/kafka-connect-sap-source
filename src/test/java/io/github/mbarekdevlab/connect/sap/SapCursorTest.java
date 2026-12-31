@@ -18,7 +18,7 @@ import net.jqwik.api.Property;
 import net.jqwik.api.Provide;
 import org.junit.jupiter.api.Test;
 
-final class SapCursorTest {
+public final class SapCursorTest {
 
   @Provide
   Arbitrary<SapCursor> cursors() {
