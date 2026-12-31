@@ -34,3 +34,4 @@ metals.sbt
 target/
 .bsp/
 .idea/
+.jqwik-database
