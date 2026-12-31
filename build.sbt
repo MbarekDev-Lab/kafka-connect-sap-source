@@ -1,8 +1,8 @@
-val scala3Version = "3.10.1"
 val kafkaVersion = "4.4.0"
 val slf4jVersion = "2.0.17"
-val scalaTestVersion = "3.2.20"
-val scalaCheckVersion = "1.20.0"
+val junitVersion = "5.11.4"
+val jupiterInterfaceVersion = "0.13.3"
+val jqwikVersion = "1.9.2"
 
 val stageConnectPlugin = taskKey[Unit](
   "Stage the Kafka Connect plugin JAR and non-provided runtime dependencies under target/connect-plugin/sap-source"
@@ -14,17 +14,21 @@ lazy val root = project
     name := "kafka-connect-sap-source",
     organization := "io.github.mbarekdevlab",
     version := "0.1.0-SNAPSHOT",
-    scalaVersion := scala3Version,
 
-    // Target JDK 17 bytecode so the plugin runs inside standard Kafka Connect containers (JDK 17/21+)
-    scalacOptions ++= Seq(
-      "-release:17",
-      "-deprecation",
-      "-feature",
-      "-unchecked",
-      "-Wunused:all"
+    // Pure Java 21 project (no Scala library on classpath or staged plugin)
+    crossPaths := false,
+    autoScalaLibrary := false,
+
+    // Target JDK 21 bytecode matching the Java 21 migration baseline
+    javacOptions ++= Seq(
+      "--release", "21",
+      "-Xlint:all",
+      "-Xlint:-processing",
+      "-Xlint:-serial"
     ),
-    javacOptions ++= Seq("--release", "17"),
+
+    // Explicitly register JUnit 5 Jupiter interface (handles both @Test and jqwik @Property)
+    testFrameworks := Seq(new TestFramework("com.github.sbt.junit.JupiterFramework")),
 
     libraryDependencies ++= Seq(
       // Provided by the Kafka Connect runtime worker classloader (ADR-0003)
@@ -35,11 +39,11 @@ lazy val root = project
       "org.apache.kafka" % "kafka-streams" % kafkaVersion,
       "org.slf4j" % "slf4j-simple" % slf4jVersion,
 
-      // Testing: ScalaTest + ScalaCheck + Kafka Streams test utilities
+      // Testing: JUnit 5 + jqwik property-based tests + Kafka Streams test utilities
       "org.apache.kafka" % "kafka-streams-test-utils" % kafkaVersion % Test,
-      "org.scalatest" %% "scalatest" % scalaTestVersion % Test,
-      "org.scalacheck" %% "scalacheck" % scalaCheckVersion % Test,
-      "org.scalatestplus" %% "scalacheck-1-20" % s"$scalaTestVersion.0" % Test
+      "org.junit.jupiter" % "junit-jupiter" % junitVersion % Test,
+      "com.github.sbt.junit" % "jupiter-interface" % jupiterInterfaceVersion % Test,
+      "net.jqwik" % "jqwik" % jqwikVersion % Test
     ),
 
     // Directory-based Kafka Connect plugin layout avoids shaded uber-JAR ServiceLoader pitfalls.
